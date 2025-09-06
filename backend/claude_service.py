@@ -1,5 +1,6 @@
 import os
 import asyncio
+import logging
 from typing import List, Dict, Optional
 import anthropic
 from dotenv import load_dotenv
@@ -11,6 +12,7 @@ class ClaudeService:
         self.api_key = os.getenv("CLAUDE_API_KEY")
         self.model = os.getenv("CLAUDE_MODEL", "claude-3-sonnet-20240229")
         self.max_tokens = int(os.getenv("CLAUDE_MAX_TOKENS", "4000"))
+        self.logger = logging.getLogger(__name__)
         
         if not self.api_key or self.api_key == "your-claude-api-key-here":
             print("Warning: Claude API key not configured. Claude-based detection will be disabled.")
@@ -24,10 +26,16 @@ class ClaudeService:
         Supports chunked text processing for large documents
         """
         if not self.client:
+            print("[CONSOLE] Claude API client not available")
             return []
+        
+        chunk_desc = f" (chunk {chunk_info['chunk_index']+1})" if chunk_info else ""
+        print(f"[CONSOLE] Claude API: Starting analysis{chunk_desc} - {len(text)} characters")
+        self.logger.info(f"Starting Claude analysis for text length: {len(text)}{chunk_desc}")
         
         try:
             prompt = self._create_analysis_prompt(text, chunk_info)
+            print(f"[CONSOLE] Claude API: Sending request to {self.model}...")
             
             # Use streaming for long operations to avoid 10-minute timeout
             response = await asyncio.to_thread(
@@ -35,12 +43,16 @@ class ClaudeService:
                 prompt
             )
             
+            print(f"[CONSOLE] Claude API: Response received, parsing results...")
             # Parse Claude's response
             findings = self._parse_claude_response(response, chunk_info)
+            print(f"[CONSOLE] Claude API: Analysis complete{chunk_desc} - {len(findings)} findings detected")
+            self.logger.info(f"Claude analysis completed{chunk_desc}: {len(findings)} findings")
             return findings
             
         except Exception as e:
-            print(f"Claude API error: {e}")
+            print(f"[CONSOLE] Claude API ERROR{chunk_desc}: {str(e)}")
+            self.logger.error(f"Claude API error{chunk_desc}: {str(e)}")
             return []
     
     async def analyze_chunked_document(self, chunks: List[Dict]) -> List[Dict]:
@@ -79,8 +91,7 @@ THÔNG TIN CHUNK:
 - Vị trí trong tài liệu: {chunk_info.get('start_pos', 0)}-{chunk_info.get('end_pos', 0)}
 """
         
-        self.sensitive_data_prompt = """
-Bạn là một chuyên gia phân tích dữ liệu nhạy cảm cho tài liệu tiếng Việt. Hãy phân tích đoạn văn bản sau và xác định các loại thông tin nhạy cảm theo phân loại mới:
+        prompt_text = f"""Bạn là một chuyên gia phân tích dữ liệu nhạy cảm cho tài liệu tiếng Việt. Hãy phân tích đoạn văn bản sau và xác định các loại thông tin nhạy cảm theo phân loại mới:
 
 **Dữ liệu định danh nhạy cảm:**
 - phone: Số điện thoại
@@ -127,6 +138,7 @@ Hãy trả về kết quả dưới dạng JSON với format:
     ]
 }}
 """
+        return prompt_text
     
     def _parse_claude_response(self, response_text: str, chunk_info: dict = None) -> List[Dict]:
         """Parse Claude's JSON response into findings list"""

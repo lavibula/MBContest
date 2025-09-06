@@ -33,7 +33,7 @@ class Document(Base):
     original_filename = Column(String(255), nullable=False)
     file_path = Column(String(500), nullable=False)
     file_size = Column(Integer, nullable=False)
-    file_type = Column(String(50), nullable=False)
+    file_type = Column(String(100), nullable=False)
     owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     status = Column(String(50), default="processing")  # processing, ready, error, has_sensitive_data
     scan_completed = Column(Boolean, default=False)

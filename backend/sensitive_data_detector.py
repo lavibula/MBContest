@@ -27,7 +27,7 @@ class SensitiveDataDetector:
         Supports chunking for large documents
         Returns list of findings with type, content, confidence, and position
         """
-        logger.info(f"Starting sensitive data detection for text of length: {len(text)}")
+        logger.info(f"Starting sensitive data detection for text : {text}")
         
         # Check if text needs chunking
         if len(text) > 3000:
@@ -38,51 +38,86 @@ class SensitiveDataDetector:
     async def _detect_in_small_document(self, text: str) -> List[Dict]:
         """Process small documents without chunking"""
         logger.info("Processing small document with Claude AI")
+        print(f"[CONSOLE] Starting Claude AI analysis for small document ({len(text)} chars)")
         
-        # Claude AI-based detection for advanced analysis
-        claude_findings = await self.claude_service.analyze_sensitive_data(text)
-        
-        logger.info(f"Claude AI found {len(claude_findings)} potential sensitive data items")
-        for i, finding in enumerate(claude_findings):
-            logger.info(f"Finding {i+1}: Type={finding.get('data_type')}, Content={finding.get('content')[:50]}..., Confidence={finding.get('confidence')}")
-        
-        # Filter by confidence
-        filtered_findings = self._filter_by_confidence(claude_findings)
-        
-        logger.info(f"After confidence filtering: {len(filtered_findings)} findings remain")
-        
-        return filtered_findings
+        try:
+            print(f"[CONSOLE] Calling Claude API for sensitive data analysis...")
+            findings = await self.claude_service.analyze_sensitive_data(text)
+            print(f"[CONSOLE] Claude API returned {len(findings)} findings")
+            
+            # Filter by confidence threshold
+            filtered_findings = [
+                finding for finding in findings 
+                if finding.get('confidence', 0) >= self.confidence_threshold
+            ]
+            
+            logger.info(f"Found {len(filtered_findings)} high-confidence findings out of {len(findings)} total")
+            print(f"[CONSOLE] Filtered to {len(filtered_findings)} high-confidence findings (threshold: {self.confidence_threshold})")
+            
+            # Log findings details to console
+            for i, finding in enumerate(filtered_findings):
+                print(f"[CONSOLE] Finding {i+1}: {finding.get('data_type', 'Unknown')} - Confidence: {finding.get('confidence', 0):.2f}")
+            
+            return filtered_findings
+            
+        except Exception as e:
+            logger.error(f"Error in Claude AI detection: {str(e)}")
+            print(f"[CONSOLE] ERROR in Claude AI detection: {str(e)}")
+            return []
     
     async def _detect_in_large_document(self, text: str) -> List[Dict]:
         """Process large documents with chunking"""
-        logger.info("Processing large document with chunking")
+        logger.info(f"Processing large document with chunking. Text length: {len(text)}")
+        print(f"[CONSOLE] Processing large document with chunking ({len(text)} chars)")
         
         # Split text into chunks
-        chunks = self.text_chunker.chunk_text(text, preserve_structure=True)
-        logger.info(f"Document split into {len(chunks)} chunks")
+        chunks = self.text_chunker.chunk_text(text)
+        logger.info(f"Split document into {len(chunks)} chunks")
+        print(f"[CONSOLE] Document split into {len(chunks)} chunks for processing")
         
         all_findings = []
         
-        # Claude AI analysis on chunks (if available)
-        if self.claude_service.client:
-            logger.info("Starting Claude AI analysis on chunks")
-            claude_findings = await self.claude_service.analyze_chunked_document(chunks)
+        # Process each chunk
+        for i, chunk in enumerate(chunks):
+            logger.info(f"Processing chunk {i+1}/{len(chunks)} (length: {len(chunk)})")
+            print(f"[CONSOLE] Processing chunk {i+1}/{len(chunks)} ({len(chunk)} chars)")
             
-            logger.info(f"Claude AI found {len(claude_findings)} potential sensitive data items across all chunks")
-            for i, finding in enumerate(claude_findings):
-                logger.info(f"Chunk Finding {i+1}: Type={finding.get('data_type')}, Content={finding.get('content')[:50]}..., Confidence={finding.get('confidence')}")
-            
-            all_findings.extend(claude_findings)
-        else:
-            logger.warning("Claude AI client not available")
+            try:
+                chunk_info = {
+                    'chunk_index': i,
+                    'chunk_start': sum(len(chunks[j]) for j in range(i)),
+                    'chunk_length': len(chunk)
+                }
+                
+                print(f"[CONSOLE] Calling Claude API for chunk {i+1}...")
+                findings = await self.claude_service.analyze_sensitive_data(chunk, chunk_info)
+                print(f"[CONSOLE] Claude API returned {len(findings)} findings for chunk {i+1}")
+                
+                # Filter by confidence threshold
+                filtered_findings = [
+                    finding for finding in findings 
+                    if finding.get('confidence', 0) >= self.confidence_threshold
+                ]
+                
+                all_findings.extend(filtered_findings)
+                logger.info(f"Chunk {i+1} processed: {len(filtered_findings)} findings added")
+                print(f"[CONSOLE] Chunk {i+1} completed: {len(filtered_findings)} high-confidence findings")
+                
+            except Exception as e:
+                logger.error(f"Error processing chunk {i+1}: {str(e)}")
+                print(f"[CONSOLE] ERROR processing chunk {i+1}: {str(e)}")
+                continue
         
-        # Merge and deduplicate findings from all chunks
-        merged_findings = self.text_chunker.merge_chunk_findings([all_findings])
-        filtered_findings = self._filter_by_confidence(merged_findings)
+        logger.info(f"Large document processing completed. Total findings: {len(all_findings)}")
+        print(f"[CONSOLE] Large document processing completed. Total findings: {len(all_findings)}")
         
-        logger.info(f"After merging and filtering: {len(filtered_findings)} findings remain")
+        # Log summary of all findings
+        if all_findings:
+            print(f"[CONSOLE] === SENSITIVE DATA DETECTION SUMMARY ===")
+            for i, finding in enumerate(all_findings):
+                print(f"[CONSOLE] Finding {i+1}: {finding.get('data_type', 'Unknown')} - Confidence: {finding.get('confidence', 0):.2f}")
         
-        return filtered_findings
+        return all_findings
     
     def _filter_by_confidence(self, findings: List[Dict]) -> List[Dict]:
         """Filter findings by confidence threshold"""

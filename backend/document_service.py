@@ -1,6 +1,7 @@
 import os
 import uuid
 import asyncio
+import logging
 from typing import List, Optional
 from fastapi import UploadFile, HTTPException
 from fastapi.responses import FileResponse
@@ -25,6 +26,7 @@ class DocumentService:
         self.upload_dir = Path(os.getenv("UPLOAD_DIR", "./uploads"))
         self.upload_dir.mkdir(exist_ok=True)
         self.detector = SensitiveDataDetector()
+        self.logger = logging.getLogger(__name__)
     
     async def save_document(self, file: UploadFile, owner_id: uuid.UUID, db: Session) -> Document:
         """Save uploaded document to filesystem and database"""
@@ -39,6 +41,9 @@ class DocumentService:
             content = await file.read()
             await f.write(content)
         
+        # Normalize file type to shorter values for database storage
+        normalized_file_type = self._normalize_file_type(file.content_type, file.filename)
+        
         # Create database record
         document = create_document(
             db=db,
@@ -46,7 +51,7 @@ class DocumentService:
             original_filename=file.filename,
             file_path=str(file_path),
             file_size=len(content),
-            file_type=file.content_type,
+            file_type=normalized_file_type,
             owner_id=owner_id
         )
         
@@ -126,14 +131,23 @@ class DocumentService:
     
     async def _extract_text(self, file_path: str, file_type: str) -> str:
         """Extract text content from document"""
+        self.logger.info(f"Starting text extraction from {file_path}, type: {file_type}")
         try:
-            if file_type == "application/pdf":
-                return await self._extract_pdf_text(file_path)
-            elif file_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-                return await self._extract_docx_text(file_path)
+            if file_type.endswith("pdf"):
+                self.logger.info("Extracting text from PDF document")
+                text = await self._extract_pdf_text(file_path)
+                self.logger.info(f"PDF text extraction completed, extracted {len(text)} characters")
+                return text
+            elif file_type.endswith("docx"):
+                self.logger.info("Extracting text from DOCX document")
+                text = await self._extract_docx_text(file_path)
+                self.logger.info(f"DOCX text extraction completed, extracted {len(text)} characters")
+                return text
             else:
+                self.logger.warning(f"Unsupported file type for text extraction: {file_type}")
                 return ""
         except Exception as e:
+            self.logger.error(f"Text extraction failed for {file_path}: {str(e)}")
             print(f"Text extraction error: {e}")
             return ""
     
@@ -145,6 +159,8 @@ class DocumentService:
                 pdf_reader = PyPDF2.PdfReader(file)
                 for page in pdf_reader.pages:
                     text += page.extract_text() + "\n"
+
+            print(text)
         except Exception as e:
             print(f"PDF extraction error: {e}")
         return text
@@ -301,3 +317,40 @@ class DocumentService:
             )
         
         return success
+
+    def _normalize_file_type(self, content_type: str, filename: str) -> str:
+        """
+        Normalize file type to shorter values for database storage
+        Maps long MIME types to shorter, standardized values
+        """
+        # Handle None or empty content type
+        if not content_type:
+            # Fallback to file extension
+            extension = Path(filename).suffix.lower() if filename else ""
+            if extension == ".pdf":
+                return "pdf"
+            elif extension == ".docx":
+                return "docx"
+            else:
+                return "unknown"
+        
+        # Normalize common MIME types to shorter values
+        mime_type_mapping = {
+            "application/pdf": "pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+            "application/msword": "doc",
+            "text/plain": "txt",
+            "image/jpeg": "jpg",
+            "image/png": "png",
+            "image/gif": "gif",
+            "application/zip": "zip",
+            "application/x-zip-compressed": "zip"
+        }
+        
+        # Return normalized type or original if not in mapping
+        normalized = mime_type_mapping.get(content_type.lower())
+        if normalized:
+            return normalized
+        
+        # If not in mapping, truncate to fit database constraint
+        return content_type[:99] if len(content_type) > 99 else content_type

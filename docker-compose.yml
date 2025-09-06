@@ -1,70 +1,79 @@
 version: '3.8'
 
 services:
-  # PostgreSQL Database
-  db:
+  # PostgreSQL Database - Fresh Setup
+  document_db:
     image: postgres:15
     container_name: document_db
     environment:
       POSTGRES_DB: document_management
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: admin123
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
-    ports:
-      - "5433:5432"
+      - ./backend/create_tables.sql:/docker-entrypoint-initdb.d/01-create-tables.sql
     networks:
-      - app-network
+      - app_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d document_management"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # FastAPI Backend
-  backend:
-    build:
+  document_backend:
+    build: 
       context: ./backend
       dockerfile: Dockerfile
     container_name: document_backend
-    env_file:
-      - .env
     environment:
-      DATABASE_URL: postgresql://admin:admin123@db:5432/document_management
-      SECRET_KEY: your-secret-key-change-in-production
+      DATABASE_URL: postgresql://admin:admin123@document_db:5432/document_management
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-your-claude-api-key-here}
+      CLAUDE_MODEL: claude-opus-4-1-20250805
+      CLAUDE_MAX_TOKENS: 4000
+      CONFIDENCE_THRESHOLD: 0.8
+      SECRET_KEY: ${SECRET_KEY:-your-secret-key-change-in-production}
       UPLOAD_DIR: /app/uploads
-      CLAUDE_API_KEY: ${CLAUDE_API_KEY}
-      CLAUDE_MODEL: ${CLAUDE_MODEL}
-      CLAUDE_MAX_TOKENS: ${CLAUDE_MAX_TOKENS}
-    volumes:
-      - ./backend:/app
-      - document_uploads:/app/uploads
     ports:
       - "8000:8000"
+    volumes:
+      - ./backend/uploads:/app/uploads
     depends_on:
-      - db
+      document_db:
+        condition: service_healthy
     networks:
-      - app-network
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+      - app_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   # Flask Frontend
   flask_frontend:
     build:
       context: ./flask_frontend
       dockerfile: Dockerfile
-    container_name: document_flask_frontend
+    container_name: flask_frontend
     environment:
-      BACKEND_URL: http://backend:8000
-      SECRET_KEY: your-secret-key-change-in-production
+      BACKEND_URL: http://document_backend:8000
+      SECRET_KEY: ${SECRET_KEY:-your-secret-key-change-in-production}
     ports:
       - "5000:5000"
-    depends_on:
-      - backend
-    networks:
-      - app-network
     volumes:
-      - ./flask_frontend:/app
+      - ./flask_frontend/uploads:/app/uploads
+    depends_on:
+      - document_backend
+    networks:
+      - app_network
 
 volumes:
   postgres_data:
-  document_uploads:
+    driver: local
 
 networks:
-  app-network:
+  app_network:
     driver: bridge
