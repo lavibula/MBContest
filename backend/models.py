@@ -76,7 +76,7 @@ class DocumentPermission(Base):
     # Relationships
     document = relationship("Document", back_populates="permissions")
     user = relationship("User", foreign_keys=[user_id], back_populates="permissions")
-    granted_by_user = relationship("User", foreign_keys=[granted_by])
+    granted_by_user = relationship("User", foreign_keys=[granted_by], overlaps="granted_permissions")
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"

@@ -65,13 +65,25 @@ async def login_for_access_token(
 
 @app.post("/register", response_model=User)
 async def register_user(user: UserCreate, db: Session = Depends(get_db)):
-    from crud import get_user_by_email, create_user
-    
-    db_user = get_user_by_email(db, email=user.email)
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    return create_user(db=db, user=user)
+    try:
+        print(f"Registration attempt for email: {user.email}")
+        from crud import get_user_by_email, create_user
+        
+        db_user = get_user_by_email(db, email=user.email)
+        if db_user:
+            print(f"Email already exists: {user.email}")
+            raise HTTPException(status_code=400, detail="Email already registered")
+        
+        print(f"Creating new user: {user.email}")
+        created_user = create_user(db=db, user=user)
+        print(f"User created successfully: {created_user.id}")
+        return created_user
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Registration error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Registration failed: {str(e)}")
 
 @app.get("/users/me", response_model=User)
 async def read_users_me(current_user: User = Depends(get_current_user)):

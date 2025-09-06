@@ -530,6 +530,13 @@
             // Add loading animation to buttons
             document.querySelectorAll('.btn').forEach(btn => {
                 btn.addEventListener('click', function() {
+                    // Skip if this is the registration, login, or upload form submit button
+                    if ((this.id === 'submitBtn' && document.getElementById('registerForm')) ||
+                        (this.id === 'loginBtn' && document.getElementById('loginForm')) ||
+                        (this.id === 'uploadBtn' && document.getElementById('uploadForm'))) {
+                        return; // Let the form handle its own submission
+                    }
+                    
                     if (this.type === 'submit') {
                         this.innerHTML = '<i class="bi bi-arrow-clockwise spin"></i> Đang xử lý...';
                         this.disabled = true;

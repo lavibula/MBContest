@@ -59,32 +59,77 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    print(f"Login route called with method: {request.method}")
+    
     if request.method == 'POST':
+        print("Processing POST request for login")
         email = request.form['email']
         password = request.form['password']
         
+        print(f"Login attempt for email: {email}")
+        
+        # Send data in the correct format for OAuth2PasswordRequestForm
         response = api_request('POST', '/token', data={
             'username': email,
-            'password': password
-        })
+            'password': password,
+            'grant_type': 'password'
+        }, headers={'Content-Type': 'application/x-www-form-urlencoded'})
+        
+        print(f"Token response status: {response.status_code if response else 'No response'}")
+        if response:
+            print(f"Token response: {response.text}")
         
         if response and response.status_code == 200:
+            print("Token received successfully")
             token_data = response.json()
             session['access_token'] = token_data['access_token']
             session['user_email'] = email
-            flash('Đăng nhập thành công!', 'success')
-            return redirect(url_for('dashboard'))
+            
+            print("Verifying token by getting user info...")
+            # Verify token works by getting user info
+            user_response = api_request('GET', '/users/me')
+            print(f"User info response status: {user_response.status_code if user_response else 'No response'}")
+            if user_response:
+                print(f"User info response: {user_response.text}")
+            
+            if user_response and user_response.status_code == 200:
+                user_data = user_response.json()
+                session['user_full_name'] = user_data.get('full_name', email)
+                print(f"Login successful for user: {user_data.get('full_name', email)}")
+                print("Redirecting to dashboard...")
+                flash('Đăng nhập thành công!', 'success')
+                return redirect(url_for('dashboard'))
+            else:
+                print("Token verification failed, clearing session")
+                session.clear()
+                flash('Lỗi xác thực token!', 'error')
         else:
-            flash('Email hoặc mật khẩu không đúng!', 'error')
+            print(f"Login failed with status: {response.status_code if response else 'No response'}")
+            error_detail = "Email hoặc mật khẩu không đúng!"
+            if response:
+                try:
+                    error_data = response.json()
+                    error_detail = error_data.get('detail', error_detail)
+                    print(f"Login error details: {error_detail}")
+                except:
+                    pass
+            flash(error_detail, 'error')
+    else:
+        print("Showing login form (GET request)")
     
     return render_template('login.html')
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
+    print(f"Register route called with method: {request.method}")
+    
     if request.method == 'POST':
+        print("Processing POST request for registration")
         email = request.form['email']
         password = request.form['password']
         full_name = request.form['full_name']
+        
+        print(f"Registration data: email={email}, full_name={full_name}")
         
         response = api_request('POST', '/register', json={
             'email': email,
@@ -92,11 +137,36 @@ def register():
             'full_name': full_name
         })
         
+        print(f"Register response status: {response.status_code if response else 'No response'}")
+        if response:
+            print(f"Register response: {response.text}")
+        
         if response and response.status_code == 200:
+            print("Registration successful, redirecting to login")
             flash('Đăng ký thành công! Vui lòng đăng nhập.', 'success')
             return redirect(url_for('login'))
+        elif response and response.status_code == 400:
+            try:
+                error_data = response.json()
+                error_detail = error_data.get('detail', 'Email có thể đã tồn tại.')
+                print(f"400 Error details: {error_detail}")
+            except:
+                error_detail = 'Email có thể đã tồn tại.'
+            flash(f'Đăng ký thất bại! {error_detail}', 'error')
         else:
-            flash('Đăng ký thất bại! Email có thể đã tồn tại.', 'error')
+            print(f"Unexpected response status: {response.status_code if response else 'No response'}")
+            if response:
+                try:
+                    error_data = response.json()
+                    error_detail = error_data.get('detail', 'Lỗi không xác định.')
+                    print(f"Error response: {error_detail}")
+                except:
+                    error_detail = f'Lỗi HTTP {response.status_code}'
+                flash(f'Đăng ký thất bại! {error_detail}', 'error')
+            else:
+                flash('Đăng ký thất bại! Không thể kết nối đến server.', 'error')
+    else:
+        print("Showing registration form (GET request)")
     
     return render_template('register.html')
 
@@ -107,14 +177,17 @@ def logout():
     return redirect(url_for('login'))
 
 @app.route('/dashboard')
+@login_required
 def dashboard():
-    if 'access_token' not in session:
-        return redirect(url_for('login'))
-    
     # Get user info
     user_response = api_request('GET', '/users/me')
     if not user_response or user_response.status_code != 200:
-        return redirect(url_for('logout'))
+        print(f"Failed to get user info: {user_response.status_code if user_response else 'No response'}")
+        if user_response:
+            print(f"Response: {user_response.text}")
+        session.clear()
+        flash('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.', 'warning')
+        return redirect(url_for('login'))
     
     user = user_response.json()
     
@@ -138,36 +211,151 @@ def dashboard():
 
 @app.route('/upload', methods=['GET', 'POST'])
 def upload():
+    print(f"Upload route called with method: {request.method}")
+    
     if 'access_token' not in session:
+        print("No access token, redirecting to login")
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify({'success': False, 'message': 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'}), 401
         return redirect(url_for('login'))
     
     if request.method == 'POST':
+        print("Processing POST request for file upload")
+        print(f"Request files: {list(request.files.keys())}")
+        print(f"Request form: {list(request.form.keys())}")
+        
+        # Check if it's an AJAX request
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        
         if 'files' not in request.files:
-            flash('Không có file nào được chọn!', 'error')
+            print("ERROR: No 'files' key in request.files")
+            error_msg = 'Không có file nào được chọn!'
+            if is_ajax:
+                return jsonify({'success': False, 'message': error_msg})
+            flash(error_msg, 'error')
             return redirect(request.url)
         
         files = request.files.getlist('files')
-        uploaded_files = []
+        print(f"Number of files received: {len(files)}")
         
-        for file in files:
-            if file and file.filename and allowed_file(file.filename):
-                filename = secure_filename(file.filename)
+        if not files or all(not f.filename for f in files):
+            error_msg = 'Vui lòng chọn ít nhất một file để tải lên!'
+            if is_ajax:
+                return jsonify({'success': False, 'message': error_msg})
+            flash(error_msg, 'error')
+            return redirect(request.url)
+        
+        uploaded_files = []
+        failed_files = []
+        
+        for i, file in enumerate(files):
+            print(f"Processing file {i+1}: {file.filename if file else 'None'}")
+            
+            if not file or not file.filename:
+                print(f"File {i+1} is None or has no filename")
+                continue
                 
+            # Validate file type
+            if not allowed_file(file.filename):
+                error_msg = f'File {file.filename} có định dạng không được hỗ trợ. Chỉ chấp nhận PDF và DOCX.'
+                print(f"File type validation failed: {error_msg}")
+                failed_files.append(error_msg)
+                continue
+            
+            # Validate file size (additional check)
+            file.seek(0, 2)  # Seek to end
+            file_size = file.tell()
+            file.seek(0)  # Reset to beginning
+            
+            if file_size > 50 * 1024 * 1024:  # 50MB
+                error_msg = f'File {file.filename} vượt quá giới hạn 50MB ({file_size / (1024*1024):.1f}MB).'
+                print(f"File size validation failed: {error_msg}")
+                failed_files.append(error_msg)
+                continue
+                
+            if file_size == 0:
+                error_msg = f'File {file.filename} rỗng không được phép.'
+                print(f"Empty file validation failed: {error_msg}")
+                failed_files.append(error_msg)
+                continue
+            
+            filename = secure_filename(file.filename)
+            print(f"Secure filename: {filename}")
+            print(f"File content type: {file.content_type}")
+            print(f"File size: {file_size} bytes")
+            
+            # Reset file stream position
+            file.stream.seek(0)
+            
+            try:
                 # Upload to backend
                 files_data = {'file': (filename, file.stream, file.content_type)}
+                print(f"Sending file to backend: {filename}")
                 response = api_request('POST', '/documents/upload', files=files_data)
+                
+                print(f"Backend response status: {response.status_code if response else 'No response'}")
+                if response:
+                    print(f"Backend response: {response.text}")
                 
                 if response and response.status_code == 200:
                     uploaded_files.append(filename)
+                    print(f"File uploaded successfully: {filename}")
                 else:
-                    flash(f'Lỗi khi tải lên file {filename}', 'error')
+                    error_msg = f'Lỗi khi tải lên file {filename}'
+                    if response:
+                        try:
+                            error_data = response.json()
+                            error_detail = error_data.get('detail', 'Unknown error')
+                            error_msg += f': {error_detail}'
+                        except:
+                            error_msg += f' (HTTP {response.status_code})'
+                    print(f"Upload failed: {error_msg}")
+                    failed_files.append(error_msg)
+                    
+            except Exception as e:
+                error_msg = f'Lỗi khi xử lý file {filename}: {str(e)}'
+                print(f"Exception during upload: {error_msg}")
+                failed_files.append(error_msg)
+        
+        # Prepare response
+        if is_ajax:
+            if uploaded_files and not failed_files:
+                return jsonify({
+                    'success': True, 
+                    'message': f'Tải lên thành công {len(uploaded_files)} file! Tài liệu đã được thêm vào hàng đợi rà quét.',
+                    'uploaded_count': len(uploaded_files),
+                    'uploaded_files': uploaded_files
+                })
+            elif uploaded_files and failed_files:
+                return jsonify({
+                    'success': True,
+                    'message': f'Tải lên thành công {len(uploaded_files)} file. {len(failed_files)} file thất bại.',
+                    'uploaded_count': len(uploaded_files),
+                    'uploaded_files': uploaded_files,
+                    'failed_files': failed_files
+                })
             else:
-                flash(f'File {file.filename} không được hỗ trợ!', 'error')
-        
-        if uploaded_files:
-            flash(f'Đã tải lên thành công {len(uploaded_files)} file!', 'success')
-        
-        return redirect(url_for('dashboard'))
+                return jsonify({
+                    'success': False,
+                    'message': 'Không có file nào được tải lên thành công.',
+                    'failed_files': failed_files
+                })
+        else:
+            # Traditional form submission
+            if uploaded_files:
+                success_msg = f'Đã tải lên thành công {len(uploaded_files)} file!'
+                print(f"Upload success: {success_msg}")
+                flash(success_msg, 'success')
+            
+            for error in failed_files:
+                flash(error, 'error')
+                
+            if not uploaded_files:
+                print("No files were uploaded successfully")
+            
+            return redirect(url_for('dashboard'))
+    else:
+        print("Showing upload form (GET request)")
     
     return render_template('upload.html')
 

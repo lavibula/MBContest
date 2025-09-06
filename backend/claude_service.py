@@ -29,15 +29,14 @@ class ClaudeService:
         try:
             prompt = self._create_analysis_prompt(text, chunk_info)
             
+            # Use streaming for long operations to avoid 10-minute timeout
             response = await asyncio.to_thread(
-                self.client.messages.create,
-                model=self.model,
-                max_tokens=self.max_tokens,
-                messages=[{"role": "user", "content": prompt}]
+                self._create_message_with_streaming,
+                prompt
             )
             
             # Parse Claude's response
-            findings = self._parse_claude_response(response.content[0].text, chunk_info)
+            findings = self._parse_claude_response(response, chunk_info)
             return findings
             
         except Exception as e:
@@ -190,15 +189,14 @@ Trả về JSON với format:
 """
             
             response = await asyncio.to_thread(
-                self.client.messages.create,
-                model=self.model,
-                max_tokens=1000,
-                messages=[{"role": "user", "content": prompt}]
+                self._create_message_with_streaming,
+                prompt,
+                1000
             )
             
             import json
             import re
-            json_match = re.search(r'\{.*\}', response.content[0].text, re.DOTALL)
+            json_match = re.search(r'\{.*\}', response, re.DOTALL)
             if json_match:
                 return json.loads(json_match.group())
             
@@ -206,3 +204,36 @@ Trả về JSON với format:
             print(f"Error getting sensitivity summary: {e}")
         
         return {}
+    
+    def _create_message_with_streaming(self, prompt: str, max_tokens: int = None) -> str:
+        """
+        Create message with streaming enabled to handle long operations
+        """
+        if max_tokens is None:
+            max_tokens = self.max_tokens
+            
+        try:
+            # Use streaming to avoid 10-minute timeout
+            with self.client.messages.stream(
+                model=self.model,
+                max_tokens=max_tokens,
+                messages=[{"role": "user", "content": prompt}]
+            ) as stream:
+                response_text = ""
+                for text in stream.text_stream:
+                    response_text += text
+                return response_text
+                
+        except Exception as e:
+            print(f"Streaming API error: {e}")
+            # Fallback to non-streaming for shorter requests
+            try:
+                response = self.client.messages.create(
+                    model=self.model,
+                    max_tokens=max_tokens,
+                    messages=[{"role": "user", "content": prompt}]
+                )
+                return response.content[0].text
+            except Exception as fallback_e:
+                print(f"Fallback API error: {fallback_e}")
+                raise e

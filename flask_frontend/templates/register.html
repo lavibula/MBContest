@@ -13,7 +13,7 @@
                     <p class="text-muted">Tạo tài khoản mới</p>
                 </div>
 
-                <form method="POST">
+                <form method="POST" action="{{ url_for('register') }}" id="registerForm">
                     <div class="mb-3">
                         <label for="full_name" class="form-label">Họ và tên</label>
                         <input type="text" class="form-control" id="full_name" name="full_name" required>
@@ -31,7 +31,10 @@
                     </div>
                     
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-primary">Đăng ký</button>
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span class="btn-text">Đăng ký</span>
+                            <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                        </button>
                     </div>
                 </form>
 
@@ -44,4 +47,25 @@
         </div>
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('registerForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = submitBtn.querySelector('.btn-text');
+    const spinner = submitBtn.querySelector('.spinner-border');
+    
+    form.addEventListener('submit', function(e) {
+        console.log('Registration form submitted');
+        
+        // Show loading state
+        submitBtn.disabled = true;
+        btnText.textContent = 'Đang xử lý...';
+        spinner.classList.remove('d-none');
+        
+        // Allow form to submit normally - don't prevent default
+        // The form will redirect to login page on success
+    });
+});
+</script>
 {% endblock %}
