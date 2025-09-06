@@ -166,15 +166,26 @@ class DocumentService:
         return text
     
     async def _extract_docx_text(self, file_path: str) -> str:
-        """Extract text from DOCX file"""
-        text = ""
+        """Extract text (paragraphs + tables) from DOCX file"""
+        text = []
         try:
+            print(file_path)
             doc = DocxDocument(file_path)
             for paragraph in doc.paragraphs:
-                text += paragraph.text + "\n"
+                if paragraph.text.strip():
+                    text.append(paragraph.text.strip())
+    
+            # --- Bảng biểu ---
+            for table in doc.tables:
+                for row in table.rows:
+                    row_data = [cell.text.strip() for cell in row.cells]
+                    if any(row_data):  # bỏ qua dòng trống
+                        text.append("\t".join(row_data))  # nối bằng tab để dễ phân biệt cột
+    
         except Exception as e:
             print(f"DOCX extraction error: {e}")
-        return text
+    
+        return "\n".join(text)
     
     def get_user_documents(self, user_id: uuid.UUID, db: Session) -> List[DocumentResponse]:
         """Get all documents accessible by user"""
