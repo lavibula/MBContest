@@ -61,26 +61,6 @@ services:
     volumes:
       - ./flask_frontend:/app
 
-  # React Frontend (Optional - can be disabled)
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: document_frontend
-    environment:
-      REACT_APP_API_URL: http://localhost:8000
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
-    networks:
-      - app-network
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    profiles:
-      - react
-
 volumes:
   postgres_data:
   document_uploads:

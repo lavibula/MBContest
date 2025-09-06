@@ -3,88 +3,386 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Hệ thống quản lý tài liệu{% endblock %}</title>
+    <title>{% block title %}Hệ thống quản lý tài liệu thông minh{% endblock %}</title>
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
     <!-- Custom CSS -->
     <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --warning-gradient: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            --danger-gradient: linear-gradient(135deg, #fa709a 0%, #fee140 100%);
+            --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            --hover-shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .navbar {
+            background: var(--primary-gradient) !important;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: none;
+        }
+
         .navbar-brand {
-            font-weight: bold;
+            font-weight: 700;
+            font-size: 1.5rem;
+            color: white !important;
         }
-        .sidebar {
-            min-height: calc(100vh - 56px);
-            background-color: #f8f9fa;
+
+        .navbar-brand i {
+            margin-right: 8px;
+            font-size: 1.8rem;
         }
-        .main-content {
-            min-height: calc(100vh - 56px);
+
+        .nav-link {
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.9) !important;
+            transition: all 0.3s ease;
+            border-radius: 8px;
+            margin: 0 4px;
+            padding: 8px 16px !important;
         }
+
+        .nav-link:hover {
+            color: white !important;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .dropdown-menu {
+            border: none;
+            box-shadow: var(--card-shadow);
+            border-radius: 12px;
+            padding: 8px;
+        }
+
+        .dropdown-item {
+            border-radius: 8px;
+            padding: 8px 16px;
+            transition: all 0.3s ease;
+        }
+
+        .dropdown-item:hover {
+            background: var(--primary-gradient);
+            color: white;
+            transform: translateX(4px);
+        }
+
+        .card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: var(--card-shadow);
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            box-shadow: var(--hover-shadow);
+            transform: translateY(-4px);
+        }
+
+        .card-header {
+            background: var(--primary-gradient);
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 20px;
+        }
+
+        .btn {
+            border-radius: 12px;
+            font-weight: 500;
+            padding: 12px 24px;
+            transition: all 0.3s ease;
+            border: none;
+        }
+
+        .btn-primary {
+            background: var(--primary-gradient);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn-success {
+            background: var(--success-gradient);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-warning {
+            background: var(--warning-gradient);
+            box-shadow: 0 4px 15px rgba(67, 233, 123, 0.4);
+        }
+
+        .btn-danger {
+            background: var(--danger-gradient);
+            box-shadow: 0 4px 15px rgba(250, 112, 154, 0.4);
+        }
+
+        .alert {
+            border: none;
+            border-radius: 12px;
+            padding: 16px 20px;
+            font-weight: 500;
+        }
+
+        .alert-success {
+            background: linear-gradient(135deg, rgba(79, 172, 254, 0.1) 0%, rgba(0, 242, 254, 0.1) 100%);
+            color: #0066cc;
+            border-left: 4px solid #4facfe;
+        }
+
+        .alert-danger {
+            background: linear-gradient(135deg, rgba(250, 112, 154, 0.1) 0%, rgba(254, 225, 64, 0.1) 100%);
+            color: #cc0066;
+            border-left: 4px solid #fa709a;
+        }
+
+        .alert-info {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            color: #6666cc;
+            border-left: 4px solid #667eea;
+        }
+
         .highlight-critical {
-            background-color: #ff4444;
-            opacity: 0.7;
-            border-radius: 2px;
-            padding: 1px 2px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-weight: 500;
         }
+
         .highlight-high {
-            background-color: #ff8800;
-            opacity: 0.7;
-            border-radius: 2px;
-            padding: 1px 2px;
+            background: linear-gradient(135deg, #ffa726 0%, #fb8c00 100%);
+            color: white;
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-weight: 500;
         }
+
         .highlight-medium {
-            background-color: #ffdd00;
-            opacity: 0.7;
-            border-radius: 2px;
-            padding: 1px 2px;
+            background: linear-gradient(135deg, #ffee58 0%, #ffc107 100%);
+            color: #333;
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-weight: 500;
         }
+
         .highlight-low {
-            background-color: #88dd88;
-            opacity: 0.7;
-            border-radius: 2px;
-            padding: 1px 2px;
+            background: linear-gradient(135deg, #66bb6a 0%, #43a047 100%);
+            color: white;
+            border-radius: 6px;
+            padding: 2px 6px;
+            font-weight: 500;
         }
+
+        .stats-card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+            border: none;
+            box-shadow: var(--card-shadow);
+        }
+
+        .stats-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--hover-shadow);
+        }
+
+        .stats-card .icon {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 2rem;
+            color: white;
+        }
+
+        .stats-card.primary .icon {
+            background: var(--primary-gradient);
+        }
+
+        .stats-card.success .icon {
+            background: var(--success-gradient);
+        }
+
+        .stats-card.warning .icon {
+            background: var(--warning-gradient);
+        }
+
+        .stats-card.danger .icon {
+            background: var(--danger-gradient);
+        }
+
+        .file-upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 20px;
+            padding: 60px 40px;
+            text-align: center;
+            transition: all 0.3s ease;
+            background: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .file-upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--primary-gradient);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .file-upload-area:hover {
+            border-color: #764ba2;
+            transform: translateY(-4px);
+            box-shadow: var(--hover-shadow);
+        }
+
+        .file-upload-area:hover::before {
+            opacity: 0.05;
+        }
+
+        .file-upload-area.dragover {
+            border-color: #764ba2;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            transform: scale(1.02);
+        }
+
+        .file-upload-icon {
+            font-size: 4rem;
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 20px;
+        }
+
         .document-content {
             max-height: 600px;
             overflow-y: auto;
-            border: 1px solid #dee2e6;
-            padding: 20px;
-            background-color: #fff;
+            border-radius: 16px;
+            padding: 30px;
+            background: white;
+            box-shadow: var(--card-shadow);
         }
+
         .sensitive-data-card {
-            border-left: 4px solid #dc3545;
+            border-left: 6px solid #fa709a;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(250, 112, 154, 0.05) 0%, rgba(254, 225, 64, 0.05) 100%);
         }
-        .stats-card {
-            transition: transform 0.2s;
+
+        .table {
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
         }
-        .stats-card:hover {
-            transform: translateY(-2px);
+
+        .table thead th {
+            background: var(--primary-gradient);
+            color: white;
+            font-weight: 600;
+            border: none;
+            padding: 20px;
         }
-        .file-upload-area {
-            border: 2px dashed #dee2e6;
-            border-radius: 8px;
+
+        .table tbody td {
+            padding: 16px 20px;
+            border: none;
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
+
+        .badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+
+        .container-fluid {
+            padding: 30px;
+        }
+
+        .page-header {
+            background: white;
+            border-radius: 20px;
             padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: var(--card-shadow);
             text-align: center;
-            transition: border-color 0.3s;
         }
-        .file-upload-area:hover {
-            border-color: #0d6efd;
+
+        .page-header h1 {
+            background: var(--primary-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            margin-bottom: 10px;
         }
-        .file-upload-area.dragover {
-            border-color: #0d6efd;
-            background-color: #f8f9fa;
+
+        .page-header p {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary-gradient);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
         }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <nav class="navbar navbar-expand-lg">
         <div class="container-fluid">
             <a class="navbar-brand" href="{{ url_for('dashboard') }}">
                 <i class="bi bi-shield-check"></i>
-                Quản lý tài liệu
+                Quản lý tài liệu thông minh
             </a>
             
             {% if session.access_token %}
@@ -96,7 +394,7 @@
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
                         <a class="nav-link" href="{{ url_for('dashboard') }}">
-                            <i class="bi bi-house"></i> Trang chủ
+                            <i class="bi bi-house-heart"></i> Trang chủ
                         </a>
                     </li>
                     <li class="nav-item">
@@ -135,9 +433,10 @@
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="container-fluid mt-3">
+            <div class="container-fluid">
                 {% for category, message in messages %}
                     <div class="alert alert-{{ 'danger' if category == 'error' else 'success' if category == 'success' else 'info' }} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' if category == 'success' else 'info-circle' }}"></i>
                         {{ message }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                     </div>
@@ -156,7 +455,7 @@
     
     <!-- Custom JavaScript -->
     <script>
-        // File upload drag and drop
+        // File upload drag and drop with enhanced animations
         function setupFileUpload() {
             const uploadArea = document.querySelector('.file-upload-area');
             if (!uploadArea) return;
@@ -195,13 +494,48 @@
                 const fileInput = document.getElementById('files');
                 if (fileInput) {
                     fileInput.files = files;
+                    // Show file names
+                    showSelectedFiles(files);
                 }
+            }
+        }
+
+        function showSelectedFiles(files) {
+            const fileList = document.getElementById('file-list');
+            if (fileList) {
+                fileList.innerHTML = '';
+                Array.from(files).forEach(file => {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'alert alert-info mt-2';
+                    fileItem.innerHTML = `<i class="bi bi-file-earmark"></i> ${file.name} (${formatFileSize(file.size)})`;
+                    fileList.appendChild(fileItem);
+                });
             }
         }
 
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', function() {
             setupFileUpload();
+            
+            // Add smooth scrolling
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+            // Add loading animation to buttons
+            document.querySelectorAll('.btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    if (this.type === 'submit') {
+                        this.innerHTML = '<i class="bi bi-arrow-clockwise spin"></i> Đang xử lý...';
+                        this.disabled = true;
+                    }
+                });
+            });
         });
 
         // Utility functions
@@ -217,6 +551,19 @@
             const date = new Date(dateString);
             return date.toLocaleString('vi-VN');
         }
+
+        // Add CSS for spinning animation
+        const style = document.createElement('style');
+        style.textContent = `
+            .spin {
+                animation: spin 1s linear infinite;
+            }
+            @keyframes spin {
+                from { transform: rotate(0deg); }
+                to { transform: rotate(360deg); }
+            }
+        `;
+        document.head.appendChild(style);
     </script>
     
     {% block extra_js %}{% endblock %}
