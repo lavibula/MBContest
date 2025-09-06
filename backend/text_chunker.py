@@ -3,16 +3,19 @@ from typing import List, Dict, Tuple
 import math
 
 class TextChunker:
-    def __init__(self, max_chunk_size: int = 3000, overlap_size: int = 200):
+    def __init__(self, max_chunk_size: int = 50000, overlap_size: int = 1000):
         """
         Initialize text chunker for processing large documents
+        Optimized for larger chunks to reduce API calls and improve performance
         
         Args:
-            max_chunk_size: Maximum characters per chunk
+            max_chunk_size: Maximum characters per chunk (increased to ~10k words)
             overlap_size: Number of characters to overlap between chunks
         """
         self.max_chunk_size = max_chunk_size
         self.overlap_size = overlap_size
+        # Estimate: ~5 characters per word on average
+        self.estimated_words_per_chunk = max_chunk_size // 5
     
     def chunk_text(self, text: str, preserve_structure: bool = True) -> List[Dict]:
         """
@@ -31,7 +34,8 @@ class TextChunker:
                 'text': text,
                 'start_pos': 0,
                 'end_pos': len(text),
-                'page_number': 1
+                'page_number': 1,
+                'word_count': len(text.split())
             }]
         
         chunks = []
@@ -67,7 +71,8 @@ class TextChunker:
                     'text': current_chunk.strip(),
                     'start_pos': current_start,
                     'end_pos': current_start + len(current_chunk),
-                    'page_number': self._estimate_page_number(current_start, text)
+                    'page_number': self._estimate_page_number(current_start, text),
+                    'word_count': len(current_chunk.split())
                 })
                 
                 # Start new chunk with overlap
@@ -89,7 +94,8 @@ class TextChunker:
                 'text': current_chunk.strip(),
                 'start_pos': current_start,
                 'end_pos': current_start + len(current_chunk),
-                'page_number': self._estimate_page_number(current_start, text)
+                'page_number': self._estimate_page_number(current_start, text),
+                'word_count': len(current_chunk.split())
             })
         
         return chunks

@@ -33,7 +33,7 @@ services:
       DATABASE_URL: postgresql://admin:admin123@document_db:5432/document_management
       CLAUDE_API_KEY: ${CLAUDE_API_KEY:-your-claude-api-key-here}
       CLAUDE_MODEL: claude-opus-4-1-20250805
-      CLAUDE_MAX_TOKENS: 4000
+      CLAUDE_MAX_TOKENS: 8000
       CONFIDENCE_THRESHOLD: 0.8
       SECRET_KEY: ${SECRET_KEY:-your-secret-key-change-in-production}
       UPLOAD_DIR: /app/uploads

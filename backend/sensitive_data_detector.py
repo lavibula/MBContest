@@ -15,8 +15,8 @@ class SensitiveDataDetector:
         # Initialize Claude service for AI detection
         self.claude_service = ClaudeService()
         
-        # Initialize text chunker for large documents
-        self.text_chunker = TextChunker(max_chunk_size=3000, overlap_size=200)
+        # Initialize text chunker for large documents - optimized for 10k words
+        self.text_chunker = TextChunker(max_chunk_size=50000, overlap_size=1000)
         
         # Confidence thresholds for different detection methods
         self.confidence_threshold = float(os.getenv("CONFIDENCE_THRESHOLD", "0.8"))
@@ -29,8 +29,8 @@ class SensitiveDataDetector:
         """
         logger.info(f"Starting sensitive data detection for text : {text}")
         
-        # Check if text needs chunking
-        if len(text) > 3000:
+        # Check if text needs chunking - increased threshold for larger processing
+        if len(text) > 50000:
             return await self._detect_in_large_document(text)
         else:
             return await self._detect_in_small_document(text)
@@ -38,7 +38,8 @@ class SensitiveDataDetector:
     async def _detect_in_small_document(self, text: str) -> List[Dict]:
         """Process small documents without chunking"""
         logger.info("Processing small document with Claude AI")
-        print(f"[CONSOLE] Starting Claude AI analysis for small document ({len(text)} chars)")
+        print(f"[CONSOLE] Starting Claude AI analysis for document ({len(text)} chars, ~{len(text.split())} words)")
+        print(f"[CONSOLE] Optimized processing: can handle up to 10k words per API call")
         
         try:
             print(f"[CONSOLE] Calling Claude API for sensitive data analysis...")
