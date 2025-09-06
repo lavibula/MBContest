@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Tài liệu - Hệ thống quản lý tài liệu{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2>Quản lý tài liệu</h2>
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Tải lên mới
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                {% if documents %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Tên file</th>
+                                <th>Loại</th>
+                                <th>Kích thước</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày tải lên</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in documents %}
+                            <tr>
+                                <td>
+                                    <i class="bi bi-file-earmark-{{ 'pdf text-danger' if doc.file_type == 'application/pdf' else 'text text-primary' }} me-2"></i>
+                                    {{ doc.original_filename }}
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">
+                                        {{ 'PDF' if doc.file_type == 'application/pdf' else 'DOCX' }}
+                                    </span>
+                                </td>
+                                <td>{{ doc.file_size | filesize }}</td>
+                                <td>
+                                    {% if doc.status == 'ready' %}
+                                        {% if doc.has_sensitive_data %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> Có dữ liệu nhạy cảm
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check-circle"></i> Sẵn sàng
+                                            </span>
+                                        {% endif %}
+                                    {% elif doc.status == 'processing' %}
+                                        <span class="badge bg-warning">
+                                            <i class="bi bi-hourglass-split"></i> Đang xử lý
+                                        </span>
+                                    {% elif doc.status == 'error' %}
+                                        <span class="badge bg-danger">
+                                            <i class="bi bi-x-circle"></i> Lỗi
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ doc.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ doc.created_at | datetime }}</td>
+                                <td>
+                                    <div class="btn-group" role="group">
+                                        <a href="{{ url_for('document_view', document_id=doc.id) }}" 
+                                           class="btn btn-sm btn-outline-primary" title="Xem chi tiết">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                        {% if doc.scan_completed %}
+                                        <a href="{{ url_for('document_highlights', document_id=doc.id) }}" 
+                                           class="btn btn-sm btn-outline-info" title="Xem với highlights">
+                                            <i class="bi bi-highlighter"></i>
+                                        </a>
+                                        {% endif %}
+                                        <a href="{{ url_for('download_document', document_id=doc.id) }}" 
+                                           class="btn btn-sm btn-outline-success" title="Tải xuống">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-file-earmark text-muted" style="font-size: 4rem;"></i>
+                    <h5 class="text-muted mt-3">Chưa có tài liệu nào</h5>
+                    <p class="text-muted">Bắt đầu bằng cách tải lên tài liệu đầu tiên của bạn</p>
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                        <i class="bi bi-cloud-upload"></i> Tải lên tài liệu
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

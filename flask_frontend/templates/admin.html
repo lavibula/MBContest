@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - Hệ thống quản lý tài liệu{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-12">
+        <h2>Admin Panel</h2>
+        <p class="text-muted">Quản lý hệ thống và người dùng</p>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="mb-0">{{ stats.total_users or 0 }}</h4>
+                        <p class="mb-0">Người dùng</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-people" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="mb-0">{{ stats.total_documents or 0 }}</h4>
+                        <p class="mb-0">Tài liệu</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-file-earmark" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="mb-0">{{ stats.sensitive_documents or 0 }}</h4>
+                        <p class="mb-0">Tài liệu nhạy cảm</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-shield-exclamation" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-info text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4 class="mb-0">{{ stats.total_findings or 0 }}</h4>
+                        <p class="mb-0">Phát hiện</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-search" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Users Management -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-people"></i> Quản lý người dùng
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if users %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Email</th>
+                                <th>Tên</th>
+                                <th>Trạng thái</th>
+                                <th>Quyền</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users[:10] %}
+                            <tr>
+                                <td>{{ user.email }}</td>
+                                <td>{{ user.full_name }}</td>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">Hoạt động</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Vô hiệu</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.is_admin %}
+                                        <span class="badge bg-danger">Admin</span>
+                                    {% else %}
+                                        <span class="badge bg-primary">User</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if users|length > 10 %}
+                <p class="text-muted text-center mb-0">Và {{ users|length - 10 }} người dùng khác...</p>
+                {% endif %}
+                {% else %}
+                <p class="text-muted text-center">Chưa có người dùng nào</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recent Documents -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-file-earmark-text"></i> Tài liệu gần đây
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if documents %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Tên file</th>
+                                <th>Người tải</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in documents[:10] %}
+                            <tr>
+                                <td>
+                                    <i class="bi bi-file-earmark-{{ 'pdf text-danger' if doc.file_type == 'application/pdf' else 'text text-primary' }} me-1"></i>
+                                    {{ doc.original_filename[:20] }}{% if doc.original_filename|length > 20 %}...{% endif %}
+                                </td>
+                                <td>{{ doc.owner.full_name if doc.owner else 'N/A' }}</td>
+                                <td>
+                                    {% if doc.has_sensitive_data %}
+                                        <span class="badge bg-warning">Nhạy cảm</span>
+                                    {% else %}
+                                        <span class="badge bg-success">An toàn</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ doc.created_at | datetime }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if documents|length > 10 %}
+                <p class="text-muted text-center mb-0">Và {{ documents|length - 10 }} tài liệu khác...</p>
+                {% endif %}
+                {% else %}
+                <p class="text-muted text-center">Chưa có tài liệu nào</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- System Information -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-info-circle"></i> Thông tin hệ thống
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <h6>Phiên bản</h6>
+                        <p class="text-muted">Document Management System v1.0</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Backend</h6>
+                        <p class="text-muted">FastAPI + PostgreSQL</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Frontend</h6>
+                        <p class="text-muted">Flask + Bootstrap 5</p>
+                    </div>
+                </div>
+                
+                <div class="row mt-3">
+                    <div class="col-md-4">
+                        <h6>AI Detection</h6>
+                        <p class="text-muted">Claude API + spaCy NLP</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Supported Formats</h6>
+                        <p class="text-muted">PDF, DOCX</p>
+                    </div>
+                    <div class="col-md-4">
+                        <h6>Security</h6>
+                        <p class="text-muted">JWT Authentication</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document.original_filename }} - Hệ thống quản lý tài liệu{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('documents') }}">Tài liệu</a></li>
+                <li class="breadcrumb-item active">{{ document.original_filename }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="bi bi-file-earmark-{{ 'pdf text-danger' if document.file_type == 'application/pdf' else 'text text-primary' }}"></i>
+                    {{ document.original_filename }}
+                </h5>
+                <div class="btn-group">
+                    {% if document.scan_completed %}
+                    <a href="{{ url_for('document_highlights', document_id=document.id) }}" 
+                       class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-highlighter"></i> Xem với highlights
+                    </a>
+                    {% endif %}
+                    <a href="{{ url_for('download_document', document_id=document.id) }}" 
+                       class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-download"></i> Tải xuống
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>Kích thước:</strong> {{ document.file_size | filesize }}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Loại file:</strong> 
+                        <span class="badge bg-secondary">
+                            {{ 'PDF' if document.file_type == 'application/pdf' else 'DOCX' }}
+                        </span>
+                    </div>
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>Trạng thái:</strong>
+                        {% if document.status == 'ready' %}
+                            {% if document.has_sensitive_data %}
+                                <span class="badge bg-danger">
+                                    <i class="bi bi-exclamation-triangle"></i> Có dữ liệu nhạy cảm
+                                </span>
+                            {% else %}
+                                <span class="badge bg-success">
+                                    <i class="bi bi-check-circle"></i> Sẵn sàng
+                                </span>
+                            {% endif %}
+                        {% elif document.status == 'processing' %}
+                            <span class="badge bg-warning">
+                                <i class="bi bi-hourglass-split"></i> Đang xử lý
+                            </span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ document.status }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Tải lên:</strong> {{ document.created_at | datetime }}
+                    </div>
+                </div>
+
+                {% if not document.scan_completed %}
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    Tài liệu đang được xử lý. Vui lòng đợi quá trình quét hoàn tất.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card sensitive-data-card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-shield-exclamation"></i> Thông tin nhạy cảm phát hiện
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if sensitive_data %}
+                <div class="alert alert-warning">
+                    <strong>Phát hiện {{ sensitive_data|length }} thông tin nhạy cảm</strong> trong tài liệu này.
+                </div>
+                
+                <div class="list-group list-group-flush">
+                    {% for item in sensitive_data %}
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6 class="mb-1">{{ item.data_type | data_type_label }}</h6>
+                                <p class="mb-1 text-muted small">
+                                    {{ item.content[:50] }}{% if item.content|length > 50 %}...{% endif %}
+                                </p>
+                            </div>
+                            <span class="badge bg-{{ 'danger' if item.confidence >= 0.9 else 'warning' if item.confidence >= 0.7 else 'info' }}">
+                                {{ (item.confidence * 100) | round | int }}%
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                {% else %}
+                <div class="text-center text-muted">
+                    {% if document.scan_completed %}
+                        <i class="bi bi-shield-check" style="font-size: 2rem;"></i>
+                        <p class="mt-2">Không phát hiện thông tin nhạy cảm</p>
+                    {% else %}
+                        <i class="bi bi-hourglass-split" style="font-size: 2rem;"></i>
+                        <p class="mt-2">Đang quét...</p>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Risk Level Legend -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-info-circle"></i> Mức độ rủi ro
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <span class="highlight-critical px-2 py-1 rounded">Critical</span>
+                    <small class="text-muted ms-2">API Keys, Passwords</small>
+                </div>
+                <div class="mb-2">
+                    <span class="highlight-high px-2 py-1 rounded">High</span>
+                    <small class="text-muted ms-2">CMND, Tài khoản ngân hàng</small>
+                </div>
+                <div class="mb-2">
+                    <span class="highlight-medium px-2 py-1 rounded">Medium</span>
+                    <small class="text-muted ms-2">Số điện thoại, BHXH</small>
+                </div>
+                <div class="mb-0">
+                    <span class="highlight-low px-2 py-1 rounded">Low</span>
+                    <small class="text-muted ms-2">MST tổ chức</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

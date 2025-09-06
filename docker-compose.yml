@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15
+    container_name: document_db
+    environment:
+      POSTGRES_DB: document_management
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5433:5432"
+    networks:
+      - app-network
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: document_backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://admin:admin123@db:5432/document_management
+      SECRET_KEY: your-secret-key-change-in-production
+      UPLOAD_DIR: /app/uploads
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY}
+      CLAUDE_MODEL: ${CLAUDE_MODEL}
+      CLAUDE_MAX_TOKENS: ${CLAUDE_MAX_TOKENS}
+    volumes:
+      - ./backend:/app
+      - document_uploads:/app/uploads
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    networks:
+      - app-network
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Flask Frontend
+  flask_frontend:
+    build:
+      context: ./flask_frontend
+      dockerfile: Dockerfile
+    container_name: document_flask_frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+      SECRET_KEY: your-secret-key-change-in-production
+    ports:
+      - "5000:5000"
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    volumes:
+      - ./flask_frontend:/app
+
+  # React Frontend (Optional - can be disabled)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: document_frontend
+    environment:
+      REACT_APP_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    profiles:
+      - react
+
+volumes:
+  postgres_data:
+  document_uploads:
+
+networks:
+  app-network:
+    driver: bridge

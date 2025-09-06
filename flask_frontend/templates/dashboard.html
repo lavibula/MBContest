@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Hệ thống quản lý tài liệu{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-12">
+        <h2>Dashboard</h2>
+        <p class="text-muted">Chào mừng {{ user.full_name }}!</p>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card stats-card bg-primary text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.total_documents }}</h4>
+                        <p class="mb-0">Tổng tài liệu</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-file-earmark-text" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stats-card bg-danger text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.sensitive_documents }}</h4>
+                        <p class="mb-0">Có dữ liệu nhạy cảm</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-exclamation-triangle" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stats-card bg-warning text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.processing_documents }}</h4>
+                        <p class="mb-0">Đang xử lý</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-hourglass-split" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stats-card bg-success text-white">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h4>{{ stats.safe_documents }}</h4>
+                        <p class="mb-0">An toàn</p>
+                    </div>
+                    <div class="align-self-center">
+                        <i class="bi bi-shield-check" style="font-size: 2rem;"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Documents -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Tài liệu gần đây</h5>
+                <a href="{{ url_for('upload') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-circle"></i> Tải lên mới
+                </a>
+            </div>
+            <div class="card-body">
+                {% if documents %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Tên file</th>
+                                <th>Kích thước</th>
+                                <th>Trạng thái</th>
+                                <th>Ngày tải lên</th>
+                                <th>Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for doc in documents[:10] %}
+                            <tr>
+                                <td>
+                                    <i class="bi bi-file-earmark-pdf text-danger me-2"></i>
+                                    {{ doc.original_filename }}
+                                </td>
+                                <td>{{ doc.file_size | filesize }}</td>
+                                <td>
+                                    {% if doc.status == 'ready' %}
+                                        {% if doc.has_sensitive_data %}
+                                            <span class="badge bg-danger">
+                                                <i class="bi bi-exclamation-triangle"></i> Có dữ liệu nhạy cảm
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-success">
+                                                <i class="bi bi-check-circle"></i> Sẵn sàng
+                                            </span>
+                                        {% endif %}
+                                    {% elif doc.status == 'processing' %}
+                                        <span class="badge bg-warning">
+                                            <i class="bi bi-hourglass-split"></i> Đang xử lý
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ doc.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ doc.created_at | datetime }}</td>
+                                <td>
+                                    <a href="{{ url_for('document_view', document_id=doc.id) }}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> Xem
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if documents|length > 10 %}
+                <div class="text-center mt-3">
+                    <a href="{{ url_for('documents') }}" class="btn btn-outline-primary">
+                        Xem tất cả tài liệu
+                    </a>
+                </div>
+                {% endif %}
+                
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="bi bi-file-earmark text-muted" style="font-size: 4rem;"></i>
+                    <h5 class="text-muted mt-3">Chưa có tài liệu nào</h5>
+                    <p class="text-muted">Bắt đầu bằng cách tải lên tài liệu đầu tiên của bạn</p>
+                    <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                        <i class="bi bi-cloud-upload"></i> Tải lên tài liệu
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

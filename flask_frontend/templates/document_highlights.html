@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}{{ document_data.document.original_filename }} - Highlights - Hệ thống quản lý tài liệu{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('documents') }}">Tài liệu</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('document_view', document_id=document_id) }}">Chi tiết</a></li>
+                <li class="breadcrumb-item active">Highlights</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2>Xem tài liệu với highlights</h2>
+            <a href="{{ url_for('document_view', document_id=document_id) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Quay lại
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Sensitive Data Summary -->
+{% if document_data.sensitive_findings %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="alert alert-warning">
+            <h5><i class="bi bi-exclamation-triangle"></i> Cảnh báo</h5>
+            <p class="mb-0">Phát hiện <strong>{{ document_data.sensitive_findings|length }}</strong> thông tin nhạy cảm trong tài liệu. Các thông tin này đã được highlight màu bên dưới.</p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-md-9">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-file-earmark-{{ 'pdf text-danger' if document_data.document.type == 'pdf' else 'text text-primary' }}"></i>
+                    Nội dung tài liệu
+                    {% if document_data.document.type == 'pdf' %}
+                        ({{ document_data.document.total_pages }} trang)
+                    {% else %}
+                        ({{ document_data.document.total_paragraphs }} đoạn)
+                    {% endif %}
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if document_data.document.type == 'pdf' %}
+                    <!-- PDF Viewer -->
+                    <div class="mb-3">
+                        <embed src="data:application/pdf;base64,{{ document_data.document.content }}" 
+                               type="application/pdf" 
+                               width="100%" 
+                               height="600px" 
+                               style="border-radius: 4px;">
+                    </div>
+                    
+                    <!-- PDF Highlights by Page -->
+                    {% for page_num, highlights in document_data.document.highlights.items() %}
+                        {% if highlights %}
+                        <div class="accordion mb-3" id="pageAccordion{{ page_num }}">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed" type="button" 
+                                            data-bs-toggle="collapse" 
+                                            data-bs-target="#page{{ page_num }}">
+                                        <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                                        Trang {{ page_num }} - {{ highlights|length }} thông tin nhạy cảm
+                                    </button>
+                                </h2>
+                                <div id="page{{ page_num }}" class="accordion-collapse collapse">
+                                    <div class="accordion-body">
+                                        {% for highlight in highlights %}
+                                        <div class="border-start border-3 border-warning ps-3 mb-2">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <span class="badge bg-{{ 'danger' if highlight.risk_level == 'critical' else 'warning' if highlight.risk_level == 'high' else 'info' if highlight.risk_level == 'medium' else 'success' }}">
+                                                        {{ highlight.data_type | data_type_label }}
+                                                    </span>
+                                                    <p class="mb-1 mt-1">{{ highlight.content }}</p>
+                                                </div>
+                                                <small class="text-muted">{{ (highlight.confidence * 100) | round | int }}%</small>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                    
+                {% else %}
+                    <!-- DOCX Viewer -->
+                    <div class="document-content">
+                        {% for paragraph in document_data.document.content %}
+                        <div class="mb-3">
+                            {% set highlights = document_data.document.highlights.get(paragraph.paragraph_number|string, []) %}
+                            {% if highlights %}
+                                {% set highlighted_text = paragraph.text %}
+                                {% for highlight in highlights|reverse %}
+                                    {% set start = highlight.start %}
+                                    {% set end = highlight.end %}
+                                    {% set risk_class = 'highlight-' + highlight.risk_level %}
+                                    {% set content = highlighted_text[start:end] %}
+                                    {% set tooltip = highlight.data_type | data_type_label + ' (' + (highlight.confidence * 100) | round | int | string + '%)' %}
+                                    {% set highlighted_content = '<span class="' + risk_class + '" title="' + tooltip + '">' + content + '</span>' %}
+                                    {% set highlighted_text = highlighted_text[:start] + highlighted_content + highlighted_text[end:] %}
+                                {% endfor %}
+                                <p>{{ highlighted_text | safe }}</p>
+                            {% else %}
+                                <p>{{ paragraph.text }}</p>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <!-- DOCX Highlights by Paragraph -->
+                    {% for para_num, highlights in document_data.document.highlights.items() %}
+                        {% if highlights %}
+                        <div class="accordion mb-3" id="paraAccordion{{ para_num }}">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button collapsed" type="button" 
+                                            data-bs-toggle="collapse" 
+                                            data-bs-target="#para{{ para_num }}">
+                                        <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                                        Đoạn {{ para_num }} - {{ highlights|length }} thông tin nhạy cảm
+                                    </button>
+                                </h2>
+                                <div id="para{{ para_num }}" class="accordion-collapse collapse">
+                                    <div class="accordion-body">
+                                        {% for highlight in highlights %}
+                                        <div class="border-start border-3 border-warning ps-3 mb-2">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <span class="badge bg-{{ 'danger' if highlight.risk_level == 'critical' else 'warning' if highlight.risk_level == 'high' else 'info' if highlight.risk_level == 'medium' else 'success' }}">
+                                                        {{ highlight.data_type | data_type_label }}
+                                                    </span>
+                                                    <p class="mb-1 mt-1">{{ highlight.content }}</p>
+                                                </div>
+                                                <small class="text-muted">{{ (highlight.confidence * 100) | round | int }}%</small>
+                                            </div>
+                                        </div>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <!-- Risk Level Legend -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-palette"></i> Mức độ rủi ro
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <span class="highlight-critical px-2 py-1 rounded">Critical</span>
+                    <small class="text-muted d-block">API Keys, Passwords</small>
+                </div>
+                <div class="mb-2">
+                    <span class="highlight-high px-2 py-1 rounded">High</span>
+                    <small class="text-muted d-block">CMND, Tài khoản ngân hàng</small>
+                </div>
+                <div class="mb-2">
+                    <span class="highlight-medium px-2 py-1 rounded">Medium</span>
+                    <small class="text-muted d-block">Số điện thoại, BHXH</small>
+                </div>
+                <div class="mb-0">
+                    <span class="highlight-low px-2 py-1 rounded">Low</span>
+                    <small class="text-muted d-block">MST tổ chức</small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Summary Statistics -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="bi bi-bar-chart"></i> Thống kê
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if document_data.sensitive_findings %}
+                    {% set critical_count = document_data.sensitive_findings | selectattr('data_type', 'in', ['secret_key', 'api_key', 'access_token', 'session_token', 'password']) | list | length %}
+                    {% set high_count = document_data.sensitive_findings | selectattr('data_type', 'in', ['bank_account', 'salary_bonus', 'card_number', 'cmnd', 'cccd', 'passport']) | list | length %}
+                    {% set medium_count = document_data.sensitive_findings | selectattr('data_type', 'in', ['phone', 'driving_license', 'license_plate', 'personal_tax_code', 'social_insurance', 'health_insurance']) | list | length %}
+                    {% set low_count = document_data.sensitive_findings | selectattr('data_type', 'in', ['organization_tax_code']) | list | length %}
+                    
+                    <div class="mb-2">
+                        <span class="badge bg-danger">{{ critical_count }}</span>
+                        <small class="ms-2">Critical</small>
+                    </div>
+                    <div class="mb-2">
+                        <span class="badge bg-warning">{{ high_count }}</span>
+                        <small class="ms-2">High</small>
+                    </div>
+                    <div class="mb-2">
+                        <span class="badge bg-info">{{ medium_count }}</span>
+                        <small class="ms-2">Medium</small>
+                    </div>
+                    <div class="mb-0">
+                        <span class="badge bg-success">{{ low_count }}</span>
+                        <small class="ms-2">Low</small>
+                    </div>
+                {% else %}
+                    <p class="text-muted mb-0">Không có thông tin nhạy cảm</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.highlight-critical:hover,
+.highlight-high:hover,
+.highlight-medium:hover,
+.highlight-low:hover {
+    opacity: 1 !important;
+}
+</style>
+{% endblock %}

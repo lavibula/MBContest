@@ -1,0 +1,208 @@
+import os
+import asyncio
+from typing import List, Dict, Optional
+import anthropic
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class ClaudeService:
+    def __init__(self):
+        self.api_key = os.getenv("CLAUDE_API_KEY")
+        self.model = os.getenv("CLAUDE_MODEL", "claude-3-sonnet-20240229")
+        self.max_tokens = int(os.getenv("CLAUDE_MAX_TOKENS", "4000"))
+        
+        if not self.api_key or self.api_key == "your-claude-api-key-here":
+            print("Warning: Claude API key not configured. Claude-based detection will be disabled.")
+            self.client = None
+        else:
+            self.client = anthropic.Anthropic(api_key=self.api_key)
+    
+    async def analyze_sensitive_data(self, text: str, chunk_info: dict = None) -> List[Dict]:
+        """
+        Use Claude API to analyze text for Vietnamese sensitive data categories
+        Supports chunked text processing for large documents
+        """
+        if not self.client:
+            return []
+        
+        try:
+            prompt = self._create_analysis_prompt(text, chunk_info)
+            
+            response = await asyncio.to_thread(
+                self.client.messages.create,
+                model=self.model,
+                max_tokens=self.max_tokens,
+                messages=[{"role": "user", "content": prompt}]
+            )
+            
+            # Parse Claude's response
+            findings = self._parse_claude_response(response.content[0].text, chunk_info)
+            return findings
+            
+        except Exception as e:
+            print(f"Claude API error: {e}")
+            return []
+    
+    async def analyze_chunked_document(self, chunks: List[Dict]) -> List[Dict]:
+        """
+        Analyze a document that has been split into chunks
+        """
+        all_findings = []
+        
+        for chunk in chunks:
+            chunk_findings = await self.analyze_sensitive_data(
+                chunk['text'], 
+                chunk_info=chunk
+            )
+            
+            # Adjust positions based on chunk offset
+            for finding in chunk_findings:
+                if finding.get('position_start') is not None:
+                    finding['position_start'] += chunk['start_pos']
+                if finding.get('position_end') is not None:
+                    finding['position_end'] += chunk['start_pos']
+                finding['page_number'] = chunk.get('page_number', 1)
+                finding['chunk_id'] = chunk['chunk_id']
+            
+            all_findings.extend(chunk_findings)
+        
+        return all_findings
+    
+    def _create_analysis_prompt(self, text: str, chunk_info: dict = None) -> str:
+        """Create a detailed prompt for Claude to analyze Vietnamese sensitive data"""
+        chunk_context = ""
+        if chunk_info:
+            chunk_context = f"""
+THÔNG TIN CHUNK:
+- Chunk ID: {chunk_info.get('chunk_id', 0)}
+- Trang ước tính: {chunk_info.get('page_number', 1)}
+- Vị trí trong tài liệu: {chunk_info.get('start_pos', 0)}-{chunk_info.get('end_pos', 0)}
+"""
+        
+        self.sensitive_data_prompt = """
+Bạn là một chuyên gia phân tích dữ liệu nhạy cảm cho tài liệu tiếng Việt. Hãy phân tích đoạn văn bản sau và xác định các loại thông tin nhạy cảm theo phân loại mới:
+
+**Dữ liệu định danh nhạy cảm:**
+- phone: Số điện thoại
+- cmnd: Số chứng minh nhân dân (9 số)
+- cccd: Số định danh cá nhân/Căn cước công dân (12 số)
+- passport: Số hộ chiếu
+- driving_license: Số giấy phép lái xe
+- license_plate: Số biển số xe
+- personal_tax_code: Số mã số thuế cá nhân
+- social_insurance: Số bảo hiểm xã hội
+- health_insurance: Số thẻ bảo hiểm y tế
+
+**Mã định danh tổ chức:**
+- organization_tax_code: Mã số thuế tổ chức
+
+**Thông tin tài chính:**
+- bank_account: Số tài khoản ngân hàng
+- salary_bonus: Thông tin lương thưởng
+- card_number: Số thẻ (tín dụng/ghi nợ)
+
+**Dữ liệu nội bộ nhạy cảm:**
+- secret_key: Secret Key
+- api_key: API Key
+- access_token: Access Token
+- session_token: Session token/JWT
+- password: Mật khẩu
+
+{chunk_context}
+
+Văn bản cần phân tích:
+{text}
+
+Hãy trả về kết quả dưới dạng JSON với format:
+{{
+    "findings": [
+        {{
+            "data_type": "loại_dữ_liệu_theo_danh_sách_trên",
+            "content": "nội_dung_tìm_thấy",
+            "confidence": 0.95,
+            "context": "ngữ_cảnh_xung_quanh",
+            "position_start": vị_trí_bắt_đầu,
+            "position_end": vị_trí_kết_thúc
+        }}
+    ]
+}}
+"""
+    
+    def _parse_claude_response(self, response_text: str, chunk_info: dict = None) -> List[Dict]:
+        """Parse Claude's JSON response into findings list"""
+        try:
+            import json
+            import re
+            
+            # Extract JSON from response
+            json_match = re.search(r'\{.*\}', response_text, re.DOTALL)
+            if not json_match:
+                return []
+            
+            json_str = json_match.group()
+            data = json.loads(json_str)
+            
+            findings = []
+            for finding in data.get('findings', []):
+                findings.append({
+                    'data_type': finding.get('type', 'unknown'),
+                    'content': finding.get('content', ''),
+                    'confidence': float(finding.get('confidence', 0.5)),
+                    'position_start': finding.get('position', {}).get('start'),
+                    'position_end': finding.get('position', {}).get('end'),
+                    'category': finding.get('category', 'general'),
+                    'detection_method': 'claude_ai'
+                })
+            
+            return findings
+            
+        except Exception as e:
+            print(f"Error parsing Claude response: {e}")
+            return []
+    
+    async def get_sensitivity_summary(self, findings: List[Dict]) -> Dict:
+        """
+        Get a summary of sensitivity analysis from Claude
+        """
+        if not self.client or not findings:
+            return {}
+        
+        try:
+            findings_text = "\n".join([
+                f"- {f['data_type']}: {f['content']} (độ tin cậy: {f['confidence']:.2f})"
+                for f in findings
+            ])
+            
+            prompt = f"""
+Dựa trên các phát hiện thông tin nhạy cảm sau, hãy đưa ra đánh giá tổng quan về mức độ rủi ro:
+
+{findings_text}
+
+Trả về JSON với format:
+{{
+  "risk_level": "high|medium|low",
+  "risk_score": 0.85,
+  "summary": "Tóm tắt ngắn gọn về rủi ro",
+  "recommendations": ["Khuyến nghị 1", "Khuyến nghị 2"],
+  "categories_found": ["danh_mục_1", "danh_mục_2"]
+}}
+"""
+            
+            response = await asyncio.to_thread(
+                self.client.messages.create,
+                model=self.model,
+                max_tokens=1000,
+                messages=[{"role": "user", "content": prompt}]
+            )
+            
+            import json
+            import re
+            json_match = re.search(r'\{.*\}', response.content[0].text, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            
+        except Exception as e:
+            print(f"Error getting sensitivity summary: {e}")
+        
+        return {}
