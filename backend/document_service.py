@@ -73,16 +73,18 @@ class DocumentService:
             document = get_document(db, document_id)
             if not document:
                 return
-            
-            # Extract text from document
-            text_content = await self._extract_text(document.file_path, document.file_type)
-            
-            if not text_content:
-                update_document_status(db, document_id, "error")
-                return
-            
-            # Detect sensitive data (now async)
-            findings = await self.detector.detect_sensitive_data(text_content)
+
+            if document.file_type.endswith("pdf"):
+                findings = await self.detector.claude_service.analyze_pdf_file(document.file_path)
+            else:
+                text_content = await self._extract_text(document.file_path, document.file_type)
+                
+                if not text_content:
+                    update_document_status(db, document_id, "error")
+                    return
+                
+                # Detect sensitive data using existing detector
+                findings = await self.detector.detect_sensitive_data(text_content)
             
             # Save findings to database
             has_sensitive = len(findings) > 0
@@ -151,19 +153,6 @@ class DocumentService:
             print(f"Text extraction error: {e}")
             return ""
     
-    async def _extract_pdf_text(self, file_path: str) -> str:
-        """Extract text from PDF file"""
-        text = ""
-        try:
-            with open(file_path, 'rb') as file:
-                pdf_reader = PyPDF2.PdfReader(file)
-                for page in pdf_reader.pages:
-                    text += page.extract_text() + "\n"
-
-            print(text)
-        except Exception as e:
-            print(f"PDF extraction error: {e}")
-        return text
     
     async def _extract_docx_text(self, file_path: str) -> str:
         """Extract text from DOCX file"""
